@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Heart Collector Game</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            text-align: center;
+            padding: 1rem;
+            overflow: hidden;
+        }
+        canvas {
+            background-color: #272740;
+            border-radius: 1rem;
+            border: 4px solid #ff4d88;
+            box-shadow: 0 0 20px rgba(255, 77, 136, 0.5);
+            margin-top: 1rem;
+            touch-action: none; /* Disable default touch actions like scroll */
+        }
+        .ui-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 400px;
+        }
+        .start-btn {
+            background: linear-gradient(45deg, #ff4d88, #ff8c8c);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 9999px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 77, 136, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 77, 136, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+    <a href="index.html" class="absolute top-4 left-4 text-gray-300 hover:text-white transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+    </a>
+
+    <div class="ui-container">
+        <h1 class="text-3xl font-extrabold text-accent">Heart Collector</h1>
+        <div class="stats text-xl font-medium">
+            <span>Score: <span id="score">0</span></span>
+            <span>Time: <span id="time">0</span>s</span>
+        </div>
+        <button id="startButton" class="start-btn">Start Game</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const timeDisplay = document.getElementById('time');
+        const startButton = document.getElementById('startButton');
+
+        let isGameRunning = false;
+        let score = 0;
+        let time = 0;
+        let timerInterval = null;
+        let hearts = [];
+        const heartInterval = 1000;
+        let lastHeartTime = 0;
+
+        // Player object
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 20,
+            color: '#ff4d88'
+        };
+
+        // Resize the canvas to fit the screen
+        function resizeCanvas() {
+            canvas.width = Math.min(window.innerWidth - 32, 600);
+            canvas.height = Math.min(window.innerHeight - 200, 400);
+            player.x = canvas.width / 2;
+            player.y = canvas.height - 40;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function drawHeart(x, y, size) {
+            ctx.fillStyle = '#ff4d88';
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.bezierCurveTo(x + size / 2, y - size, x + size, y, x, y + size);
+            ctx.bezierCurveTo(x - size, y, x - size / 2, y - size, x, y);
+            ctx.fill();
+        }
+
+        function drawPlayer() {
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function createHeart() {
+            const heart = {
+                x: Math.random() * canvas.width,
+                y: -10,
+                size: Math.random() * 10 + 15,
+                speed: Math.random() * 1 + 1,
+                hit: false
+            };
+            hearts.push(heart);
+        }
+
+        function update() {
+            if (!isGameRunning) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw and update hearts
+            if (Date.now() - lastHeartTime > heartInterval) {
+                createHeart();
+                lastHeartTime = Date.now();
+            }
+
+            hearts.forEach((heart, index) => {
+                heart.y += heart.speed;
+                drawHeart(heart.x, heart.y, heart.size);
+
+                // Collision detection
+                const dist = Math.sqrt((player.x - heart.x) ** 2 + (player.y - heart.y) ** 2);
+                if (dist < player.radius + heart.size / 2 && !heart.hit) {
+                    score += 1;
+                    scoreDisplay.textContent = score;
+                    heart.hit = true;
+                    // Remove heart from array
+                    hearts.splice(index, 1);
+                }
+
+                // Remove hearts that go off-screen
+                if (heart.y > canvas.height + 20) {
+                    hearts.splice(index, 1);
+                }
+            });
+
+            drawPlayer();
+            requestAnimationFrame(update);
+        }
+
+        function startGame() {
+            isGameRunning = true;
+            score = 0;
+            time = 0;
+            hearts = [];
+            scoreDisplay.textContent = score;
+            timeDisplay.textContent = time;
+            startButton.style.display = 'none';
+
+            timerInterval = setInterval(() => {
+                time += 1;
+                timeDisplay.textContent = time;
+            }, 1000);
+
+            update();
+        }
+
+        // Mouse and touch controls
+        function movePlayer(event) {
+            if (!isGameRunning) return;
+
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (event.type.startsWith('touch')) {
+                clientX = event.touches[0].clientX;
+                clientY = event.touches[0].clientY;
+            } else {
+                clientX = event.clientX;
+                clientY = event.clientY;
+            }
+
+            const mouseX = clientX - rect.left;
+            // Limit player movement to a certain area
+            player.x = Math.max(player.radius, Math.min(mouseX, canvas.width - player.radius));
+        }
+
+        canvas.addEventListener('mousemove', movePlayer);
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            movePlayer(e);
+        });
+
+        startButton.addEventListener('click', startGame);
+    </script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong for Tehmina! 🎾</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #2c3e50; /* Dark blue-gray */
+            color: #ecf0f1; /* Light text */
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            overflow: hidden; /* Prevent scrollbars */
+        }
+
+        h1 {
+            color: #ff4d88; /* Accent pink */
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        canvas {
+            background-color: #1a252f; /* Even darker for game area */
+            border: 4px solid #ff4d88; /* Accent border */
+            box-shadow: 0 0 20px rgba(255, 77, 136, 0.5); /* Glowing effect */
+            display: block; /* Remove extra space below canvas */
+            margin-bottom: 20px;
+        }
+
+        .game-info {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .score {
+            color: #00e676; /* Green for player score */
+        }
+
+        .bot-score {
+            color: #ff7043; /* Orange for bot score */
+        }
+
+        button {
+            background-color: #ff4d88; /* Accent pink */
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1em;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background-color: #e0427b; /* Darker pink on hover */
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .back-button {
+            background-color: #3b82f6; /* Blue for back button */
+        }
+
+        .back-button:hover {
+            background-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <h1>Play Pong for Tehmina! 🎾</h1>
+
+    <div class="game-info">
+        <div class="score">Player Score: <span id="playerScore">0</span></div>
+        <div class="bot-score">Bot Score: <span id="botScore">0</span></div>
+    </div>
+
+    <canvas id="pongCanvas" width="800" height="500"></canvas>
+
+    <button id="resetButton">Reset Game</button>
+    <a href="index.html" class="back-button button">Back to Birthday Page</a>
+
+    <script>
+        const canvas = document.getElementById('pongCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game objects
+        const paddleWidth = 10;
+        const paddleHeight = 100;
+        const ballSize = 10;
+
+        let player = {
+            x: 0,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0, // Delta y for player paddle movement
+            score: 0
+        };
+
+        let bot = {
+            x: canvas.width - paddleWidth,
+            y: canvas.height / 2 - paddleHeight / 2,
+            width: paddleWidth,
+            height: paddleHeight,
+            dy: 0, // Delta y for bot paddle movement (controlled by AI)
+            score: 0
+        };
+
+        let ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            size: ballSize,
+            dx: 5, // Delta x for ball movement
+            dy: 5 // Delta y for ball movement
+        };
+
+        // Scores
+        const playerScoreEl = document.getElementById('playerScore');
+        const botScoreEl = document.getElementById('botScore');
+        const resetButton = document.getElementById('resetButton');
+
+        // Draw everything
+        function draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw player paddle
+            ctx.fillStyle = '#00e676'; // Green for player
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // Draw bot paddle
+            ctx.fillStyle = '#ff7043'; // Orange for bot
+            ctx.fillRect(bot.x, bot.y, bot.width, bot.height);
+
+            // Draw ball
+            ctx.fillStyle = '#ffeb3b'; // Yellow for ball
+            ctx.fillRect(ball.x, ball.y, ball.size, ball.size);
+
+            // Draw center line
+            ctx.fillStyle = '#4b5563';
+            for (let i = 0; i < canvas.height; i += 15) {
+                ctx.fillRect(canvas.width / 2 - 1, i, 2, 8);
+            }
+        }
+
+        // Update game objects
+        function update() {
+            // Move player paddle
+            player.y += player.dy;
+
+            // Keep player paddle on screen
+            if (player.y < 0) {
+                player.y = 0;
+            }
+            if (player.y + player.height > canvas.height) {
+                player.y = canvas.height - player.height;
+            }
+
+            // Move ball
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Ball collision with top/bottom walls
+            if (ball.y < 0 || ball.y + ball.size > canvas.height) {
+                ball.dy *= -1; // Reverse y direction
+            }
+
+            // Ball collision with paddles
+            // Player paddle
+            if (ball.x < player.x + player.width &&
+                ball.y + ball.size > player.y &&
+                ball.y < player.y + player.height) {
+                ball.dx *= -1; // Reverse x direction
+                // Optional: Adjust ball.dy based on where it hit the paddle
+                let collidePoint = ball.y + ball.size / 2 - (player.y + player.height / 2);
+                ball.dy = collidePoint * 0.1; // Simple angle adjustment
+            }
+
+            // Bot paddle
+            if (ball.x + ball.size > bot.x &&
+                ball.y + ball.size > bot.y &&
+                ball.y < bot.y + bot.height) {
+                ball.dx *= -1; // Reverse x direction
+                // Optional: Adjust ball.dy based on where it hit the paddle
+                let collidePoint = ball.y + ball.size / 2 - (bot.y + bot.height / 2);
+                ball.dy = collidePoint * 0.1; // Simple angle adjustment
+            }
+
+            // Bot AI (simple: follow the ball's y position)
+            if (ball.y < bot.y + bot.height / 2 && bot.y > 0) {
+                bot.y -= 3; // Move up
+            } else if (ball.y > bot.y + bot.height / 2 && bot.y + bot.height < canvas.height) {
+                bot.y += 3; // Move down
+            }
+
+            // Score logic
+            if (ball.x < 0) { // Bot scores
+                bot.score++;
+                botScoreEl.textContent = bot.score;
+                resetBall();
+            } else if (ball.x + ball.size > canvas.width) { // Player scores
+                player.score++;
+                playerScoreEl.textContent = player.score;
+                resetBall();
+            }
+        }
+
+        // Reset ball position and direction
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx *= -1; // Start ball going the other way
+            ball.dy = 5 * (Math.random() > 0.5 ? 1 : -1); // Random vertical direction
+        }
+
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event Listeners for player paddle movement
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w') {
+                player.dy = -7; // Move up
+            } else if (e.key === 'ArrowDown' || e.key === 's') {
+                player.dy = 7; // Move down
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'ArrowDown' || e.key === 's') {
+                player.dy = 0; // Stop movement
+            }
+        });
+
+        // Touch/Mouse controls for player paddle
+        canvas.addEventListener('mousemove', (e) => {
+            const canvasRect = canvas.getBoundingClientRect();
+            let mouseY = e.clientY - canvasRect.top;
+            player.y = mouseY - player.height / 2;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault(); // Prevent scrolling
+            const canvasRect = canvas.getBoundingClientRect();
+            let touchY = e.touches[0].clientY - canvasRect.top;
+            player.y = touchY - player.height / 2;
+        }, { passive: false });
+
+        // Reset button functionality
+        resetButton.addEventListener('click', () => {
+            player.score = 0;
+            bot.score = 0;
+            playerScoreEl.textContent = 0;
+            botScoreEl.textContent = 0;
+            resetBall();
+            ball.dx = 5; // Reset initial ball direction
+            ball.dy = 5;
+        });
+
+        // Start the game
+        gameLoop();
+    </script>
+</body>
+</html>
